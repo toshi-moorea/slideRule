@@ -1,0 +1,317 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>計算尺シミュレーター（C尺・CI尺版）— 本格的な掛け算と割り算</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div class="app">
+    <header class="header">
+      <div class="header-title">
+        <div class="title-row">
+          <h1>計算尺シミュレーター（C尺・CI尺版）</h1>
+          <a class="version-link" href="index.html">基本版（C/D尺）へ</a>
+        </div>
+        <p class="subtitle">固定尺（D尺）と同じ1〜10の滑尺に、正向き（C尺）と逆向き（CI尺）を刻んだ本格仕様です</p>
+      </div>
+      <div class="mode-switch" role="tablist" aria-label="計算モード">
+        <button id="mode-mul" class="mode-btn active" role="tab" aria-selected="true" data-mode="mul">掛け算（CI尺を使用）</button>
+        <button id="mode-div" class="mode-btn" role="tab" aria-selected="false" data-mode="div">割り算（C尺を使用）</button>
+      </div>
+    </header>
+
+    <!-- 計算式と結果の表示エリア -->
+    <section class="formula-panel" aria-label="計算結果の表示">
+      <div class="formula-cards">
+        <div class="value-card card-a" id="card-a">
+          <span class="card-label" id="label-a">固定尺 (D尺) の a</span>
+          <span class="card-value" id="val-a">2</span>
+        </div>
+        <div class="operator-symbol" id="op-symbol">×</div>
+        <div class="value-card card-b" id="card-b">
+          <span class="card-label" id="label-b">滑尺 (CI尺・赤) の b</span>
+          <span class="card-value" id="val-b">—</span>
+        </div>
+        <div class="operator-symbol">=</div>
+        <div class="value-card card-result" id="card-result">
+          <span class="card-label" id="label-result">答え a × b</span>
+          <span class="card-value" id="val-result">—</span>
+          <span class="card-sub" id="val-result-note"></span>
+        </div>
+      </div>
+
+      <!-- 3ステップの手順ガイド -->
+      <div class="steps-bar" aria-label="操作手順">
+        <button class="step-item active" id="step-1" data-step="1" type="button">
+          <span class="step-num">1</span>
+          <span class="step-text" id="step-1-text">カーソルを固定尺 (D尺) の a に合わせる</span>
+        </button>
+        <div class="step-arrow" aria-hidden="true">→</div>
+        <button class="step-item" id="step-2" data-step="2" type="button">
+          <span class="step-num">2</span>
+          <span class="step-text" id="step-2-text">滑尺の CI尺 (赤) の b をカーソルに合わせる</span>
+        </button>
+        <div class="step-arrow" aria-hidden="true">→</div>
+        <button class="step-item" id="step-3" data-step="3" type="button">
+          <span class="step-num">3</span>
+          <span class="step-text" id="step-3-text">カーソルを滑尺の端（10 または 1）に合わせて答えを読む</span>
+        </button>
+      </div>
+
+      <div class="status-bar">
+        <p class="status-hint" id="status-hint">ステップ1：カーソル（赤い線）を動かして、固定尺（D尺）の数字 a に合わせてください。</p>
+        <div class="quick-actions">
+          <button id="btn-align-action" class="action-btn primary" type="button">次へ（滑尺の b を合わせる）</button>
+          <button id="btn-reset" class="action-btn" type="button">リセット</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- 計算尺本体 -->
+    <section class="ruler-section" aria-label="計算尺の操作エリア">
+      <div class="ruler-toolbar">
+        <div class="toolbar-group">
+          <span class="toolbar-label">目盛りの色分け：</span>
+          <span class="legend-chip chip-ci">CI尺（赤・逆向き 10←1）：掛け算</span>
+          <span class="legend-chip chip-c">C尺（緑・正向き 1→10）：割り算</span>
+          <span class="legend-chip chip-d">D尺（青・固定尺 1→10）</span>
+        </div>
+        <div class="toolbar-group">
+          <label class="toggle-label">
+            <input type="checkbox" id="toggle-zoom" checked />
+            <span>カーソル周辺をズーム表示</span>
+          </label>
+          <label class="toggle-label">
+            <input type="checkbox" id="toggle-snap" checked />
+            <span>目盛りに吸い付く（スナップ）</span>
+          </label>
+          <label class="toggle-label">
+            <input type="checkbox" id="toggle-log-bars" checked />
+            <span>長さの仕組み（対数）を表示</span>
+          </label>
+        </div>
+      </div>
+
+      <div class="ruler-stage" id="ruler-stage">
+        <svg id="ruler-svg" viewBox="0 0 1120 370" role="img" aria-label="C尺・CI尺付き計算尺">
+          <defs>
+            <linearGradient id="body-grad" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stop-color="#fffdf8" />
+              <stop offset="50%" stop-color="#f8f4e8" />
+              <stop offset="100%" stop-color="#eee8d6" />
+            </linearGradient>
+            <linearGradient id="slide-grad" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stop-color="#fff8f9" />
+              <stop offset="48%" stop-color="#ffffff" />
+              <stop offset="52%" stop-color="#f6fbfa" />
+              <stop offset="100%" stop-color="#eaf5f3" />
+            </linearGradient>
+            <linearGradient id="cursor-glass" x1="0" y1="0" x2="1" y2="0">
+              <stop offset="0%" stop-color="#ffffff" stop-opacity="0.45" />
+              <stop offset="35%" stop-color="#ffffff" stop-opacity="0.10" />
+              <stop offset="50%" stop-color="#ffffff" stop-opacity="0.25" />
+              <stop offset="65%" stop-color="#ffffff" stop-opacity="0.08" />
+              <stop offset="100%" stop-color="#ffffff" stop-opacity="0.42" />
+            </linearGradient>
+            <filter id="drop-shadow" x="-10%" y="-10%" width="120%" height="130%">
+              <feDropShadow dx="0" dy="3" stdDeviation="4" flood-color="#1e293b" flood-opacity="0.16" />
+            </filter>
+            <filter id="cursor-shadow" x="-20%" y="-10%" width="140%" height="130%">
+              <feDropShadow dx="0" dy="4" stdDeviation="5" flood-color="#0f172a" flood-opacity="0.22" />
+            </filter>
+            <clipPath id="slide-track-clip">
+              <rect x="20" y="34" width="1080" height="128" rx="4" />
+            </clipPath>
+          </defs>
+
+          <!-- 計算尺の台座（外枠） -->
+          <rect x="16" y="26" width="1088" height="238" rx="12" fill="#d8cfb8" stroke="#b9ae92" stroke-width="1.5" filter="url(#drop-shadow)" />
+
+          <!-- 滑尺が動く溝の背景 -->
+          <rect x="24" y="36" width="1072" height="124" rx="4" fill="#cfc6b0" />
+
+          <!-- 滑尺（上辺: CI尺 10←1 / 下辺: C尺 1→10） -->
+          <g clip-path="url(#slide-track-clip)">
+            <g id="slide-group" class="draggable-slide" tabindex="0" role="slider" aria-label="滑尺">
+              <!-- JSで滑尺のボディとCI尺・C尺の目盛りを描画 -->
+            </g>
+          </g>
+
+          <!-- 固定尺（D尺：1→10） -->
+          <g id="fixed-group">
+            <!-- JSで固定尺のボディと目盛りを描画 -->
+          </g>
+
+          <!-- 滑尺と固定尺の境界線 -->
+          <line x1="24" y1="162" x2="1096" y2="162" stroke="#8a7f66" stroke-width="1.3" />
+
+          <!-- 対数の長さ可視化エリア -->
+          <g id="log-bars-group"></g>
+
+          <!-- カーソル（透明なガラス枠と赤いヘアライン） -->
+          <g id="cursor-group" class="draggable-cursor" tabindex="0" role="slider" aria-label="カーソル"></g>
+
+          <!-- ズーム表示中の範囲を示すレンズ枠 -->
+          <rect id="zoom-range-frame" x="0" y="34" width="0" height="222" rx="4" fill="none" stroke="#2563eb" stroke-width="1.2" stroke-dasharray="4 3" opacity="0.65" pointer-events="none" />
+        </svg>
+      </div>
+
+      <!-- カーソル周辺のズーム表示（ルーペ） -->
+      <div class="zoom-panel" id="zoom-panel" aria-label="カーソル周辺の拡大表示">
+        <div class="zoom-header">
+          <div class="zoom-title-group">
+            <span class="zoom-badge">ルーペ拡大</span>
+            <span class="zoom-title">カーソル周辺の高精度ビュー</span>
+          </div>
+          <div class="zoom-readouts" aria-label="カーソル直下の精密読み取り値">
+            <span class="readout-chip readout-ci">CI尺 (赤・逆): <strong id="zoom-read-ci">—</strong></span>
+            <span class="readout-chip readout-c">C尺 (緑・正): <strong id="zoom-read-c">—</strong></span>
+            <span class="readout-chip readout-d">D尺 (固定): <strong id="zoom-read-d">2.000</strong></span>
+          </div>
+          <div class="zoom-mag-switch" role="group" aria-label="ズーム倍率">
+            <span class="zoom-mag-label">倍率</span>
+            <button type="button" class="mag-btn" data-mag="4">4×</button>
+            <button type="button" class="mag-btn active" data-mag="8">8×</button>
+            <button type="button" class="mag-btn" data-mag="15">15×</button>
+          </div>
+        </div>
+
+        <div class="zoom-stage" id="zoom-stage">
+          <svg id="zoom-svg" viewBox="0 0 1080 232" role="img" aria-label="カーソル周辺の拡大目盛り（CI尺・C尺・D尺）">
+            <defs>
+              <linearGradient id="zoom-vignette-left" x1="0" y1="0" x2="1" y2="0">
+                <stop offset="0%" stop-color="#0f172a" stop-opacity="0.14" />
+                <stop offset="100%" stop-color="#0f172a" stop-opacity="0" />
+              </linearGradient>
+              <linearGradient id="zoom-vignette-right" x1="0" y1="0" x2="1" y2="0">
+                <stop offset="0%" stop-color="#0f172a" stop-opacity="0" />
+                <stop offset="100%" stop-color="#0f172a" stop-opacity="0.14" />
+              </linearGradient>
+              <clipPath id="zoom-clip">
+                <rect x="0" y="14" width="1080" height="204" rx="6" />
+              </clipPath>
+            </defs>
+
+            <!-- 台座背景 -->
+            <rect x="0" y="14" width="1080" height="204" rx="6" fill="#d8cfb8" />
+
+            <g clip-path="url(#zoom-clip)">
+              <!-- 上段：拡大された滑尺（上辺CI尺・下辺C尺） -->
+              <g id="zoom-slide-zone" class="zoom-drag-slide">
+                <rect x="0" y="14" width="1080" height="128" fill="#cfc6b0" />
+                <g id="zoom-slide-ticks"></g>
+              </g>
+
+              <!-- 下段：拡大された固定尺（D尺） -->
+              <g id="zoom-fixed-zone" class="zoom-drag-fixed">
+                <rect x="0" y="142" width="1080" height="76" fill="#f8f4e8" />
+                <g id="zoom-fixed-ticks"></g>
+              </g>
+
+              <!-- 滑尺と固定尺の境界線 -->
+              <line x1="0" y1="142" x2="1080" y2="142" stroke="#8a7f66" stroke-width="1.4" />
+
+              <!-- 目標位置マーカー（ズーム内） -->
+              <g id="zoom-target-marker" opacity="0" pointer-events="none">
+                <line x1="0" y1="14" x2="0" y2="218" stroke="#2563eb" stroke-width="1.5" stroke-dasharray="4 3" />
+                <polygon points="-6,142 6,142 0,151" fill="#2563eb" />
+              </g>
+
+              <!-- レンズ風の左右グラデーション -->
+              <rect x="0" y="14" width="64" height="204" fill="url(#zoom-vignette-left)" pointer-events="none" />
+              <rect x="1016" y="14" width="64" height="204" fill="url(#zoom-vignette-right)" pointer-events="none" />
+            </g>
+
+            <!-- 外枠 -->
+            <rect x="0.75" y="14.75" width="1078.5" height="202.5" rx="6" fill="none" stroke="#94a3b8" stroke-width="1.5" pointer-events="none" />
+
+            <!-- 中央固定の赤いヘアライン -->
+            <g pointer-events="none">
+              <polygon points="534,4 546,4 540,14" fill="#dc2626" />
+              <line x1="540" y1="14" x2="540" y2="218" stroke="#dc2626" stroke-width="1.6" />
+              <polygon points="534,228 546,228 540,218" fill="#dc2626" />
+            </g>
+          </svg>
+        </div>
+
+        <div class="zoom-footer">
+          <span class="zoom-hint">上段（滑尺）ドラッグ：滑尺を精密移動 ／ 下段（固定尺）ドラッグ：目盛りを中央の赤い線へ精密合わせ ／ ホイールで倍率切替</span>
+        </div>
+      </div>
+
+      <!-- 微調整コントロールとお手本デモ -->
+      <div class="controls-row">
+        <div class="fine-controls">
+          <div class="fine-group">
+            <span class="fine-label">カーソル微調整</span>
+            <div class="fine-buttons">
+              <button type="button" class="mini-btn" id="cursor-dec-lg" title="少し左へ">«</button>
+              <button type="button" class="mini-btn" id="cursor-dec" title="わずかに左へ">‹</button>
+              <button type="button" class="mini-btn" id="cursor-inc" title="わずかに右へ">›</button>
+              <button type="button" class="mini-btn" id="cursor-inc-lg" title="少し右へ">»</button>
+            </div>
+          </div>
+          <div class="fine-group">
+            <span class="fine-label">滑尺微調整</span>
+            <div class="fine-buttons">
+              <button type="button" class="mini-btn" id="slide-dec-lg" title="少し左へ">«</button>
+              <button type="button" class="mini-btn" id="slide-dec" title="わずかに左へ">‹</button>
+              <button type="button" class="mini-btn" id="slide-inc" title="わずかに右へ">›</button>
+              <button type="button" class="mini-btn" id="slide-inc-lg" title="少し右へ">»</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="demo-controls">
+          <span class="fine-label">お手本アニメーション：</span>
+          <div class="demo-buttons" id="demo-buttons"></div>
+        </div>
+      </div>
+
+      <!-- 好きな数字でお手本再生 -->
+      <form class="custom-demo-form" id="custom-demo-form">
+        <span class="fine-label">好きな数字で手順を見る（1〜10）：</span>
+        <label class="input-wrap">
+          <span>a =</span>
+          <input type="number" id="input-a" value="2" min="1" max="10" step="0.01" />
+        </label>
+        <span id="custom-op">×</span>
+        <label class="input-wrap">
+          <span>b =</span>
+          <input type="number" id="input-b" value="3" min="1" max="10" step="0.01" />
+        </label>
+        <button type="submit" class="action-btn" id="btn-play-custom">手順を再生</button>
+      </form>
+    </section>
+
+    <!-- 仕組みの解説 -->
+    <section class="explain-section" aria-label="C尺とCI尺の仕組み">
+      <h2>本物の計算尺が「C尺」と「CI尺」を持つ理由</h2>
+      <div class="explain-grid">
+        <article class="explain-card">
+          <h3>CI尺（逆数尺）は「右から左へ増える対数尺」</h3>
+          <p>
+            CI尺（C-Inverse尺）は、C尺とまったく同じ対数目盛りを右から左へ逆向きに刻んだ尺です。右端の「1」から数字 b までの距離が log₁₀(b) になるため、固定尺の a に CI尺の b を合わせて右端（C尺の10・CI尺の1）を読むと、log(a) + log(b) = log(a × b) となって掛け算ができます。
+          </p>
+        </article>
+        <article class="explain-card">
+          <h3>掛け算で「目外れによる動かし直し」が起きない</h3>
+          <p>
+            固定尺と滑尺が同じ 1〜10 の長さでも、CI尺で掛け算すれば必ず左端（1）か右端（10）のどちらかが固定尺の内側に収まります。右端が10を超えたときは内側にある左端（CI尺の10）を読み、答えを10倍すればそのまま計算完了です。
+          </p>
+        </article>
+        <article class="explain-card">
+          <h3>掛け算も割り算も「a に b を合わせて端を読む」</h3>
+          <p>
+            割り算では C尺（正向き・緑）の b を固定尺の a に合わせて左端（C尺の1）を読みます（a &lt; b のときは右端の10を読んで1/10にします）。CI尺とC尺を使い分けることで、掛け算も割り算も同じリズムの3手順で素早く計算できます。
+          </p>
+        </article>
+      </div>
+    </section>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>
